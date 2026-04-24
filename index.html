@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+    font-family: 'Orbitron', sans-serif;
+    cursor: none;
+    user-select: none;
+  }
+
+  /* Breathing ambient glow behind the clock */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 50%; left: 50%;
+    width: 80vw; height: 80vw;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(80,120,255,0.07) 0%, rgba(0,0,0,0) 70%);
+    animation: ambient-breathe 6s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  @keyframes ambient-breathe {
+    0%, 100% { opacity: 0.4; transform: translate(-50%, -50%) scale(0.85); }
+    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); }
+  }
+
+  .clock-wrapper {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2vh;
+    animation: fade-in 1.8s ease-out forwards;
+  }
+
+  @keyframes fade-in {
+    0% { opacity: 0; transform: scale(0.92); filter: blur(12px); }
+    100% { opacity: 1; transform: scale(1); filter: blur(0); }
+  }
+
+  .clock {
+    display: flex;
+    align-items: center;
+    gap: 0;
+  }
+
+  .separator {
+    display: flex;
+    flex-direction: column;
+    gap: 3.5vw;
+    padding: 0 2vw;
+  }
+
+  .separator .dot {
+    width: 2vw;
+    height: 2vw;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow:
+      0 0 8px rgba(255,255,255,0.5),
+      0 0 24px rgba(100,160,255,0.25);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.12; transform: scale(0.8); }
+    50% { opacity: 1; transform: scale(1); }
+  }
+
+  .digit-slot {
+    position: relative;
+    width: 14vw;
+    height: 22vw;
+    overflow: hidden;
+  }
+
+  .digit {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18vw;
+    font-weight: 900;
+    color: #fff;
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+                filter 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform, opacity, filter;
+    filter: blur(0px);
+  }
+
+  .digit.current {
+    transform: translateY(0);
+    opacity: 1;
+    filter: blur(0px);
+    text-shadow:
+      0 0 40px rgba(255, 255, 255, 0.35),
+      0 0 100px rgba(120, 180, 255, 0.18),
+      0 0 160px rgba(100, 140, 255, 0.08),
+      0 6px 16px rgba(0, 0, 0, 0.9);
+  }
+
+  .digit.out-up {
+    transform: translateY(-100%);
+    opacity: 0;
+    filter: blur(10px);
+  }
+
+  .digit.in-below {
+    transform: translateY(100%);
+    opacity: 0;
+    filter: blur(10px);
+  }
+
+  /* AM/PM badge */
+  .period {
+    font-size: 2.8vw;
+    font-weight: 700;
+    letter-spacing: 0.6vw;
+    color: rgba(255, 255, 255, 0.35);
+    text-shadow: 0 0 30px rgba(100, 160, 255, 0.12);
+    transition: color 0.6s ease;
+  }
+
+  /* Date display */
+  .date-bar {
+    position: fixed;
+    bottom: 4vh;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.5vw;
+    font-weight: 400;
+    color: rgba(255, 255, 255, 0.3);
+    letter-spacing: 0.6vw;
+    text-transform: uppercase;
+    text-shadow: 0 0 20px rgba(100, 160, 255, 0.1);
+    z-index: 1;
+  }
+
+  /* Minute progress bar */
+  .progress-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    background: linear-gradient(90deg,
+      rgba(80,140,255,0.0),
+      rgba(100,160,255,0.4),
+      rgba(180,210,255,0.6),
+      rgba(100,160,255,0.4),
+      rgba(80,140,255,0.0));
+    box-shadow: 0 0 14px rgba(100,160,255,0.35);
+    transition: width 1s linear;
+    will-change: width;
+    z-index: 1;
+  }
+</style>
+</head>
+<body>
+
+<div class="clock-wrapper">
+  <div class="clock" id="clock"></div>
+  <div class="period" id="period"></div>
+</div>
+<div class="date-bar" id="date-bar"></div>
+<div class="progress-bar" id="progress-bar"></div>
+
+<script>
+const clockEl = document.getElementById('clock');
+const dateBarEl = document.getElementById('date-bar');
+const progressBarEl = document.getElementById('progress-bar');
+const periodEl = document.getElementById('period');
+
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+// Build 4 digit slots (HH:MM) with one separator
+const slots = [];
+const layout = ['d','d','sep','d','d'];
+
+layout.forEach((type) => {
+  if (type === 'sep') {
+    const sep = document.createElement('div');
+    sep.className = 'separator';
+    sep.innerHTML = '<div class="dot"></div><div class="dot"></div>';
+    clockEl.appendChild(sep);
+  } else {
+    const slot = document.createElement('div');
+    slot.className = 'digit-slot';
+
+    const digitEl = document.createElement('div');
+    digitEl.className = 'digit current';
+    digitEl.textContent = '-';
+    slot.appendChild(digitEl);
+
+    clockEl.appendChild(slot);
+    slots.push({ el: slot, current: digitEl, value: '-' });
+  }
+});
+
+function setDigit(slot, newVal) {
+  if (slot.value === newVal) return;
+  slot.value = newVal;
+
+  const oldDigit = slot.current;
+
+  const newDigit = document.createElement('div');
+  newDigit.className = 'digit in-below';
+  newDigit.textContent = newVal;
+  slot.el.appendChild(newDigit);
+
+  // Force reflow
+  newDigit.offsetHeight;
+
+  oldDigit.classList.remove('current');
+  oldDigit.classList.add('out-up');
+
+  newDigit.classList.remove('in-below');
+  newDigit.classList.add('current');
+
+  slot.current = newDigit;
+
+  oldDigit.addEventListener('transitionend', () => oldDigit.remove(), { once: true });
+  setTimeout(() => { if (oldDigit.parentNode) oldDigit.remove(); }, 800);
+}
+
+function pad2(n) { return n.toString().padStart(2, '0'); }
+
+function tick() {
+  const now = new Date();
+
+  let h = now.getHours();
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+
+  const hStr = pad2(h);
+  const mStr = pad2(now.getMinutes());
+
+  const digits = hStr + mStr;
+  for (let i = 0; i < 4; i++) {
+    setDigit(slots[i], digits[i]);
+  }
+
+  periodEl.textContent = ampm;
+
+  // Date
+  dateBarEl.textContent = `${DAYS[now.getDay()]}  ·  ${MONTHS[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+
+  // Minute progress (seconds within the current minute)
+  const pct = ((now.getSeconds() * 1000 + now.getMilliseconds()) / 60000) * 100;
+  progressBarEl.style.width = pct + '%';
+}
+
+tick();
+setInterval(tick, 250);
+</script>
+</body>
+</html>
